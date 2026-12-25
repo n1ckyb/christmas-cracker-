@@ -313,6 +313,7 @@ export async function handleApi(request: Request, env: ApiEnvironment): Promise<
     return json(await syncRoom(env.DB, code, parseSync(body)));
   } catch (error) {
     if (error instanceof ApiError) return json({ error: error.message }, error.status);
+    console.error('Cracker room API failed:', error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error');
     return json({ error: 'The cracker room is temporarily unavailable. Please try again.' }, 503);
   }
 }
