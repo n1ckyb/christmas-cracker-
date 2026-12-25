@@ -1,0 +1,33 @@
+{
+  "name": "christmas-cracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-isolation=none tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "preview": "node scripts/wrangler.mjs dev --ip 0.0.0.0 --port 3000",
+    "db:migrate": "node scripts/wrangler.mjs d1 migrations apply DB --local",
+    "deploy": "npm run build && node scripts/wrangler.mjs deploy"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251213.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.10.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.27.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0",
+    "wrangler": "^4.55.0"
+  }
+}
