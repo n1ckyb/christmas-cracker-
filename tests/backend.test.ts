@@ -60,6 +60,29 @@ function harness(t: { after: (callback: () => void) => void; mock: { method: (..
   return { DB, database, request, create, join, sync, readyPair, setTime: (time: number) => { now = time; }, now: () => now };
 }
 
+function controlRandom(t: { mock: { method: (...args: any[]) => unknown } }, initialByte: number) {
+  let byte = initialByte;
+  let calls = 0;
+  t.mock.method(crypto, 'getRandomValues', (array: Uint8Array) => {
+    calls += 1;
+    array.fill(byte);
+    return array;
+  });
+  return { setByte: (value: number) => { byte = value; }, calls: () => calls };
+}
+
+function assertWinnerOnlyJoke(hostView: RoomSnapshot, guestView: RoomSnapshot, winner: 0 | 1) {
+  for (const [seat, view] of [hostView, guestView].entries()) {
+    assert.equal(view.result?.reason, 'win');
+    assert.equal(view.result?.winner, winner);
+    if (seat === winner) {
+      assert.ok(view.result?.joke?.setup);
+      assert.ok(view.result?.joke?.punchline);
+    } else assert.equal(view.result?.joke, null);
+  }
+  assert.deepEqual({ ...hostView.result, joke: null }, { ...guestView.result, joke: null });
+}
+
 test('creating and joining reserve exactly two opaque seats without leaking tokens', async t => {
   const h = harness(t);
   const host = await h.create();
@@ -118,26 +141,64 @@ test('first yank is immutable; the server compares event time rather than arriva
   assert.equal(otherView.snapAt, result.snapAt);
 });
 
-test('simultaneous yanks finalize once and reactions within 100ms tie', async t => {
-  const h = harness(t);
-  const { host, guest, room } = await h.readyPair();
-  h.setTime(room.pullAt!);
-  await h.sync(host);
-  await h.sync(guest);
-  h.setTime(room.pullAt! + 400);
-  await Promise.all([
-    h.sync(host, 'pull', { eventId: 'host', reactionMs: 200 }),
-    h.sync(guest, 'pull', { eventId: 'guest', reactionMs: 300 }),
-  ]);
-  const result = await h.sync(host);
-  assert.equal(result.result?.reason, 'tie');
-  assert.equal(result.result?.winner, null);
-  assert.deepEqual(result.result?.reactions, [200, 300]);
-  assert.equal(result.result?.joke, null);
-  const otherView = await h.sync(guest);
-  assert.deepEqual(otherView.result, result.result);
-  assert.equal(otherView.result?.joke, null);
-});
+for (const { reactions, winner } of [
+  { reactions: [200, 201], winner: 0 },
+  { reactions: [201, 200], winner: 1 },
+  { reactions: [0, 100], winner: 0 },
+] as const) {
+  test(`concurrent ${reactions[0]}ms and ${reactions[1]}ms yanks choose the faster seat ${winner} without a tie band`, async t => {
+    const h = harness(t);
+    const { host, guest, room } = await h.readyPair();
+    h.setTime(room.pullAt!);
+    await h.sync(host);
+    await h.sync(guest);
+    h.setTime(room.pullAt! + 400);
+    await Promise.all([
+      h.sync(host, 'pull', { eventId: 'host', reactionMs: reactions[0] }),
+      h.sync(guest, 'pull', { eventId: 'guest', reactionMs: reactions[1] }),
+    ]);
+    const [hostView, guestView] = await Promise.all([h.sync(host), h.sync(guest)]);
+    assertWinnerOnlyJoke(hostView, guestView, winner);
+    assert.deepEqual(hostView.result?.reactions, [...reactions]);
+    assert.equal(hostView.roundId, room.roundId);
+    assert.equal(hostView.snapAt, guestView.snapAt);
+  });
+}
+
+for (const winningSeat of [0, 1] as const) {
+  test(`exactly equal concurrent yanks can select seat ${winningSeat} once and keep its joke private`, async t => {
+    const h = harness(t);
+    const { host, guest, room } = await h.readyPair();
+    // Control only round resolution; room codes and seat/round tokens were generated normally.
+    const random = controlRandom(t, winningSeat);
+    h.setTime(room.pullAt!);
+    await Promise.all([h.sync(host), h.sync(guest)]);
+    h.setTime(room.pullAt! + 400);
+    await Promise.all([
+      h.sync(host, 'pull', { eventId: 'equal-host', reactionMs: 200 }),
+      h.sync(guest, 'pull', { eventId: 'equal-guest', reactionMs: 200 }),
+    ]);
+    const firstViews = await Promise.all([h.sync(host), h.sync(guest)]);
+    assertWinnerOnlyJoke(firstViews[0], firstViews[1], winningSeat);
+    assert.deepEqual(firstViews[0].result?.reactions, [200, 200]);
+    const drawCount = random.calls();
+    assert.ok(drawCount > 0);
+    random.setByte(1 - winningSeat);
+    h.setTime(h.now() + 10_000);
+    for (let poll = 0; poll < 2; poll += 1) {
+      const views = await Promise.all([h.sync(host), h.sync(guest)]);
+      assertWinnerOnlyJoke(views[0], views[1], winningSeat);
+      for (const [seat, view] of views.entries()) {
+        assert.deepEqual(view.result, firstViews[seat].result);
+        assert.equal(view.roundId, room.roundId);
+        assert.equal(view.snapAt, firstViews[seat].snapAt);
+      }
+    }
+    assert.equal(random.calls(), drawCount, 'polling a resolved equality must not draw another winner');
+    const saved = h.database.prepare('SELECT result_json FROM rooms WHERE code = ?').get(host.code);
+    assert.equal(JSON.parse(String(saved?.result_json)).winner, winningSeat);
+  });
+}
 
 test('valid yanks beat false starts, including the inclusive 2000ms boundary', async t => {
   const h = harness(t);
@@ -285,6 +346,47 @@ for (const winningSeat of [0, 1] as const) {
     assert.deepEqual(staleLoserView.result, loserView.result);
     const saved = h.database.prepare('SELECT result_json FROM rooms WHERE code = ?').get(host.code);
     assert.deepEqual(JSON.parse(String(saved?.result_json)), storedResult, 'projection must preserve the stored winner joke');
+  });
+}
+
+for (const { label, reactions, winningSeat } of [
+  { label: 'near reactions', reactions: [201, 200], winningSeat: 1 },
+  { label: 'equal reactions', reactions: [200, 200], winningSeat: 0 },
+] as const) {
+  test(`a legacy tie with ${label} converts once during concurrent sync and preserves the round and joke`, async t => {
+    const h = harness(t);
+    const host = await h.create();
+    const guest = await h.join(host.code);
+    const originalRoundId = host.room.roundId;
+    const snapAt = h.now() - 1_000;
+    const legacyResult = {
+      winner: null, reason: 'tie', reactions: [...reactions],
+      joke: { setup: 'An existing cracker’s private setup', punchline: 'Its original private punchline' },
+    };
+    h.database.prepare('UPDATE rooms SET phase = ?, pull_at = ?, snap_at = ?, result_json = ? WHERE code = ?')
+      .run('result', h.now() - 2_000, snapAt, JSON.stringify(legacyResult), host.code);
+    // For near reactions this bit would choose the wrong seat if the old tie band survived.
+    const random = controlRandom(t, 0);
+    const firstViews = await Promise.all([h.sync(host), h.sync(guest)]);
+    assertWinnerOnlyJoke(firstViews[0], firstViews[1], winningSeat);
+    for (const view of firstViews) {
+      assert.equal(view.roundId, originalRoundId);
+      assert.equal(view.snapAt, snapAt);
+      assert.deepEqual(view.result?.reactions, [...reactions]);
+    }
+    assert.deepEqual(firstViews[winningSeat].result?.joke, legacyResult.joke);
+    const expectedStored = { ...legacyResult, winner: winningSeat, reason: 'win' };
+    const saved = h.database.prepare('SELECT round_id, snap_at, result_json FROM rooms WHERE code = ?').get(host.code);
+    assert.equal(saved?.round_id, originalRoundId);
+    assert.equal(saved?.snap_at, snapAt);
+    assert.deepEqual(JSON.parse(String(saved?.result_json)), expectedStored);
+    const drawCount = random.calls();
+    if (reactions[0] === reactions[1]) assert.ok(drawCount > 0);
+    random.setByte(1);
+    const laterViews = await Promise.all([h.sync(host), h.sync(guest)]);
+    assertWinnerOnlyJoke(laterViews[0], laterViews[1], winningSeat);
+    assert.deepEqual(laterViews.map(view => view.result), firstViews.map(view => view.result));
+    assert.equal(random.calls(), drawCount, 'a converted legacy tie must not choose again');
   });
 }
 

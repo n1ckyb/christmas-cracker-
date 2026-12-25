@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import type { RoomSnapshot } from '../../server/types';
+import type { RoomSnapshot, Session, SyncInput } from '../../server/types';
 
 async function syntheticSensor(page: Page) {
   await page.addInitScript(() => {
@@ -186,4 +186,57 @@ test('denied motion cannot become ready', async ({ page, browser, baseURL }) => 
   await expect(page.getByText('Motion is needed on both phones.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'I’m ready to pull', exact: true })).toBeDisabled();
   await host.close();
+});
+
+test('equal reaction times resolve to one stable API winner with a private joke', async ({ request }) => {
+  const created = await request.post('/api/rooms', { data: {} });
+  expect(created.status()).toBe(201);
+  const host = await created.json() as Session;
+  const joined = await request.post(`/api/rooms/${host.code}/join`, { data: {} });
+  expect(joined.status()).toBe(201);
+  const guest = await joined.json() as Session;
+  async function sync(session: Session, action?: SyncInput['action'], extra: Partial<SyncInput> = {}) {
+    const response = await request.post(`/api/rooms/${session.code}/sync`, {
+      data: { token: session.token, roundId: session.room.roundId, action, ...extra },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    const room = await response.json() as RoomSnapshot;
+    session.room = room;
+    return room;
+  }
+  await sync(host, 'ready');
+  const round = await sync(guest, 'ready');
+  expect(round.phase).toBe('countdown');
+  let serverNow = round.serverTime;
+  // Keep both seats present while waiting for a real future countdown on the hosted worker.
+  for (let poll = 0; serverNow < round.pullAt! + 250 && poll < 12; poll += 1) {
+    await new Promise(resolve => setTimeout(resolve, Math.min(500, round.pullAt! + 250 - serverNow)));
+    const views = await Promise.all([sync(host), sync(guest)]);
+    for (const view of views) expect(view.phase).toBe('countdown');
+    serverNow = Math.max(...views.map(view => view.serverTime));
+  }
+  expect(serverNow).toBeGreaterThanOrEqual(round.pullAt! + 250);
+  await Promise.all([
+    sync(host, 'pull', { eventId: crypto.randomUUID(), reactionMs: 200 }),
+    sync(guest, 'pull', { eventId: crypto.randomUUID(), reactionMs: 200 }),
+  ]);
+  const firstViews = await Promise.all([sync(host), sync(guest)]);
+  const winner = firstViews[0].result?.winner;
+  expect([0, 1]).toContain(winner);
+  for (let poll = 0; poll < 3; poll += 1) {
+    const views = poll === 0 ? firstViews : await Promise.all([sync(host), sync(guest)]);
+    for (const [seat, view] of views.entries()) {
+      expect(view.phase).toBe('result');
+      expect(view.result?.reason).toBe('win');
+      expect(view.result?.winner).toBe(winner);
+      expect(view.result?.reactions).toEqual([200, 200]);
+      expect(view.roundId).toBe(round.roundId);
+      expect(view.snapAt).toBe(firstViews[seat].snapAt);
+      expect(view.result).toEqual(firstViews[seat].result);
+      if (seat === winner) {
+        expect(view.result?.joke?.setup).toBeTruthy();
+        expect(view.result?.joke?.punchline).toBeTruthy();
+      } else expect(view.result?.joke).toBeNull();
+    }
+  }
 });

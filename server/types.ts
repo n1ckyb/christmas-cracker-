@@ -3,7 +3,7 @@ export type Phase = 'waiting' | 'ready' | 'countdown' | 'result';
 export interface Joke { setup: string; punchline: string }
 export interface RoundResult {
   winner: Seat | null;
-  reason: 'win' | 'tie' | 'invalid';
+  reason: 'win' | 'invalid';
   reactions: [number | null, number | null];
   joke: Joke | null;
 }

@@ -196,19 +196,33 @@ function resetRound(row: RoomRow): void {
   row.result_json = null;
 }
 
+function chooseWinner(reactions: RoundResult['reactions']): Seat | null {
+  const valid = reactions.map(reaction => reaction !== null && reaction >= 0 && reaction <= PULL_WINDOW);
+  if (valid[0] && valid[1]) {
+    if (reactions[0] === reactions[1]) return (crypto.getRandomValues(new Uint8Array(1))[0] & 1) as Seat;
+    return reactions[0]! < reactions[1]! ? 0 : 1;
+  }
+  return valid[0] ? 0 : valid[1] ? 1 : null;
+}
+
 function finishRound(row: RoomRow, now: number): void {
   const reactions: RoundResult['reactions'] = [row.reaction0, row.reaction1];
-  const valid = reactions.map(reaction => reaction !== null && reaction >= 0 && reaction <= PULL_WINDOW);
-  let winner: Seat | null = null;
-  let reason: RoundResult['reason'] = 'invalid';
-  if (valid[0] && valid[1]) {
-    if (Math.abs(reactions[0]! - reactions[1]!) <= 100) reason = 'tie';
-    else { winner = reactions[0]! < reactions[1]! ? 0 : 1; reason = 'win'; }
-  } else if (valid[0] || valid[1]) { winner = valid[0] ? 0 : 1; reason = 'win'; }
+  const winner = chooseWinner(reactions);
+  const reason = winner === null ? 'invalid' : 'win';
   const random = crypto.getRandomValues(new Uint8Array(1))[0];
   row.result_json = JSON.stringify({ winner, reason, reactions, joke: JOKES[random % JOKES.length] } satisfies RoundResult);
   row.phase = 'result';
   row.snap_at = now + SNAP_DELAY;
+}
+
+function resolveLegacyTie(row: RoomRow): void {
+  if (row.phase !== 'result' || !row.result_json) return;
+  const stored = JSON.parse(row.result_json) as Omit<RoundResult, 'reason'> & { reason: string };
+  if (stored.reason !== 'tie') return;
+  const winner = chooseWinner(stored.reactions);
+  // The enclosing revision-guarded save persists one decision for both phones.
+  // Preserve the original joke, round and snap time rather than replaying the break.
+  row.result_json = JSON.stringify({ ...stored, winner, reason: winner === null ? 'invalid' : 'win' } satisfies RoundResult);
 }
 
 function advanceRoom(row: RoomRow, now: number): void {
@@ -261,6 +275,8 @@ async function syncRoom(db: D1Database, code: string, input: SyncInput): Promise
     const seat: Seat = input.token === row.token0 ? 0 : input.token === row.token1 ? 1 : (() => {
       throw new ApiError(401, 'Your place in this cracker could not be verified.');
     })();
+
+    resolveLegacyTie(row);
 
     // Check old heartbeats first: returning from a backgrounded tab must not revive an abandoned countdown.
     advanceRoom(row, now);
