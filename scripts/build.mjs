@@ -23,8 +23,8 @@ await esbuild({
   } }],
 });
 // Sites uses Drizzle's journal to discover and order hosted D1 migrations.
-const journal = JSON.parse(await readFile('migrations/meta/_journal.json', 'utf8'));
-for (const migration of journal.entries) await readFile(`migrations/${migration.tag}.sql`, 'utf8');
-await cp('migrations', 'dist/server/drizzle', { recursive: true });
+const journal = JSON.parse(await readFile('drizzle/meta/_journal.json', 'utf8'));
+for (const migration of journal.entries) await readFile(`drizzle/${migration.tag}.sql`, 'utf8');
+await cp('drizzle', 'dist/server/drizzle', { recursive: true });
 try { await cp('.openai', 'dist/.openai', { recursive: true }); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 console.log('Built self-contained Worker and frontend assets.');

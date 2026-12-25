@@ -30,7 +30,7 @@ npm run build
 npm run preview
 ```
 
-`npm run build` embeds the React frontend assets into `dist/server/index.js`, a self-contained Cloudflare Worker. The Sites hosting manifest is `.openai/hosting.json`; it binds D1 as `DB`. SQL migrations are copied into the build under `server/drizzle`. For an independent Cloudflare deployment, create a D1 database, replace the local placeholder `database_id` in `wrangler.jsonc`, apply migrations with `node scripts/wrangler.mjs d1 migrations apply DB --remote`, then use `npm run deploy`.
+`npm run build` embeds the React frontend assets into `dist/server/index.js`, a self-contained Cloudflare Worker. The Sites hosting manifest is `.openai/hosting.json`; it binds D1 as `DB`. Ordered SQL migrations and their journal live in `drizzle/` and are also copied into the Worker build. Include `.openai/`, `drizzle/`, and `dist/server/` when packaging for Sites. For an independent Cloudflare deployment, create a D1 database, replace the local placeholder `database_id` in `wrangler.jsonc`, apply migrations with `node scripts/wrangler.mjs d1 migrations apply DB --remote`, then use `npm run deploy`.
 
 ## Game protocol
 

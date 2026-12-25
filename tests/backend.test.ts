@@ -7,7 +7,7 @@ import type { RoomSnapshot, Session, SyncInput } from '../server/types.ts';
 
 function harness(t: { after: (callback: () => void) => void; mock: { method: (...args: any[]) => unknown } }) {
   const database = new DatabaseSync(':memory:');
-  database.exec(readFileSync(new URL('../migrations/0001_rooms.sql', import.meta.url), 'utf8'));
+  database.exec(readFileSync(new URL('../drizzle/0001_rooms.sql', import.meta.url), 'utf8'));
   t.after(() => database.close());
   let now = 1_800_000_000_000;
   t.mock.method(Date, 'now', () => now);
