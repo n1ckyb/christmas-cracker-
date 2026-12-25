@@ -40,3 +40,28 @@ footer,footer>span:first-child{font-size:12px;line-height:1.7}
  .joke-card>p{font-size:22px}.result-content .cracker-art{margin-top:18px}
  .pull-content{min-height:510px}.error-banner,.connection-banner{font-size:14px}
 }
+
+/* The two phones hold opposite ends of one cracker. Keep this illustration
+   mounted and the same size from readiness through the shared snap. */
+.game-stage .cracker-art.is-end{width:100%;max-width:470px;height:clamp(150px,35vw,230px);margin:16px auto 20px}
+.game-stage .cracker-art.is-end .cracker-svg{display:block;width:100%;height:100%;overflow:hidden;transform:none}
+.cracker-art.is-end .cracker-spark{display:none}
+.cracker-art.is-end .cracker-half{transform-origin:300px 125px;transition:transform .18s cubic-bezier(.2,.8,.25,1)}
+.cracker-art.is-end.is-pulling .cracker-half{transition-duration:.1s}
+.cracker-art.is-end.is-pulling .half-left{transform:translate(-22px,-2px) rotate(-2deg)}
+.cracker-art.is-end.is-pulling .half-right{transform:translate(22px,-2px) rotate(2deg)}
+.cracker-art.is-end .cracker-medallion{transform-origin:300px 125px;transition:transform .1s ease-out,opacity .12s ease-out}
+.cracker-art.is-end.is-pulling .cracker-medallion{transform:scaleX(.93)}
+.cracker-art.is-end.is-snapped .cracker-half{transition-duration:.22s}
+.cracker-art.is-end.is-snapped .half-left{transform:translate(-58px,8px) rotate(-7deg)}
+.cracker-art.is-end.is-snapped .half-right{transform:translate(58px,8px) rotate(7deg)}
+.cracker-art.is-end.is-snapped .cracker-medallion{transform:translateY(25px) rotate(22deg);opacity:0}
+.torn-paper{opacity:0;transition:opacity .08s linear}
+.is-snapped .torn-paper{opacity:1}
+.cracker-art.is-end::after{content:'';position:absolute;top:21%;height:58%;width:12px;border-radius:50%;background:#f8e4aa;filter:blur(3px);opacity:0;pointer-events:none}
+.cracker-art.end-left::after{right:0}
+.cracker-art.end-right::after{left:0}
+.cracker-art.is-end.is-snapped::after{animation:paper-snap-flash .18s ease-out both}
+.cracker-art.end-left .confetti{left:auto;right:0;width:1px}
+.cracker-art.end-right .confetti{left:0;width:1px}
+@keyframes paper-snap-flash{0%{opacity:.8;transform:scaleX(.25)}100%{opacity:0;transform:scaleX(1.8)}}

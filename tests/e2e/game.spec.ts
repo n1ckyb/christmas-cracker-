@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import type { RoomSnapshot } from '../../server/types';
 
 async function syntheticSensor(page: Page) {
@@ -25,12 +25,12 @@ async function yankAt(page: Page, target: number) {
   }, target);
 }
 
-test('two phones pair, pull, show the joke only to the winner and replay', async ({ browser, baseURL }) => {
+async function pairedPhones(browser: Browser, baseURL: string) {
   const first = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const second = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const left = await first.newPage(); const right = await second.newPage();
   await syntheticSensor(left); await syntheticSensor(right);
-  await left.goto(baseURL!);
+  await left.goto(baseURL);
   await expect(left.getByRole('heading', { name: /A little pull/ })).toBeVisible();
   expect(await left.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const created = left.waitForResponse(response => response.url().endsWith('/api/rooms') && response.request().method() === 'POST');
@@ -43,32 +43,105 @@ test('two phones pair, pull, show the joke only to the winner and replay', async
     await page.getByRole('button', { name: 'Enable motion', exact: true }).click();
     await expect(page.getByRole('button', { name: 'I’m ready to pull', exact: true })).toBeEnabled();
   }));
+  return { left, right, close: () => Promise.all([first.close(), second.close()]) };
+}
+
+async function readyRound(left: Page, right: Page): Promise<RoomSnapshot> {
   const countdown = right.waitForResponse(async response => {
     if (!response.url().endsWith('/sync')) return false;
     try { return (await response.json()).phase === 'countdown'; } catch { return false; }
   });
   await left.getByRole('button', { name: 'I’m ready to pull', exact: true }).click();
   await right.getByRole('button', { name: 'I’m ready to pull', exact: true }).click();
-  const round = await (await countdown).json() as RoomSnapshot;
-  const loserResult = right.waitForResponse(async response => {
+  return await (await countdown).json() as RoomSnapshot;
+}
+
+function resultResponse(page: Page) {
+  return page.waitForResponse(async response => {
     if (!response.url().endsWith('/sync')) return false;
     try { return (await response.json()).phase === 'result'; } catch { return false; }
   });
-  await Promise.all([yankAt(left, round.pullAt! + 200), yankAt(right, round.pullAt! + 650)]);
-  const losingSnapshot = await (await loserResult).json() as RoomSnapshot;
-  expect(losingSnapshot.result?.winner).toBe(0);
-  expect(losingSnapshot.result?.joke).toBeNull();
-  await expect(left.getByRole('heading', { name: 'The crown is yours!' })).toBeVisible({ timeout: 10_000 });
-  await expect(right.getByRole('heading', { name: 'Your partner takes the crown!' })).toBeVisible();
-  await expect(left.locator('.joke-card')).toBeVisible();
-  await expect(right.locator('.joke-card')).toHaveCount(0);
-  await expect(right.getByRole('button', { name: 'Go on, tell us…' })).toHaveCount(0);
-  await left.getByRole('button', { name: 'Go on, tell us…' }).click();
-  await expect(left.locator('.joke-card strong')).toBeVisible();
-  await left.getByRole('button', { name: 'Pull another cracker' }).click();
-  await expect(left.getByRole('button', { name: 'I’m ready to pull', exact: true })).toBeEnabled();
-  await expect(right.getByRole('button', { name: 'I’m ready to pull', exact: true })).toBeEnabled({ timeout: 7000 });
-  await first.close(); await second.close();
+}
+
+test('two phones pull their own ends, retain tension through the snap, show only the winner’s joke and replay', async ({ browser, baseURL }) => {
+  const { left, right, close } = await pairedPhones(browser, baseURL!);
+  try {
+    await left.evaluate(() => Object.defineProperty(navigator, 'vibrate', {
+      configurable: true,
+      value: () => { throw new Error('Simulated blocked haptic feedback'); },
+    }));
+    const round = await readyRound(left, right);
+    await expect(left.getByRole('img', { name: 'Your left end of the Christmas cracker', exact: true })).toBeVisible();
+    await expect(right.getByRole('img', { name: 'Your right end of the Christmas cracker', exact: true })).toBeVisible();
+    const leftCracker = await left.locator('.game-stage .cracker-svg').elementHandle();
+    const rightCracker = await right.locator('.game-stage .cracker-svg').elementHandle();
+    expect(leftCracker).not.toBeNull();
+    expect(rightCracker).not.toBeNull();
+    const winnerResult = resultResponse(left);
+    const loserResult = resultResponse(right);
+
+    // Keep the partner within the valid window, with enough time to observe local feedback before their pull.
+    const guestYank = yankAt(right, round.pullAt! + 1_400);
+    await yankAt(left, round.pullAt! + 200);
+    await expect(left.locator('.game-stage .cracker-art')).toHaveClass(/is-pulling/);
+    await expect(left.locator('.motion-bars i.active')).toHaveCount(18);
+    await expect(left.locator('.game-stage .cracker-art')).not.toHaveClass(/is-snapped/);
+    await guestYank;
+    const winningSnapshot = await (await winnerResult).json() as RoomSnapshot;
+    const losingSnapshot = await (await loserResult).json() as RoomSnapshot;
+    expect(winningSnapshot.result?.winner).toBe(0);
+    expect(winningSnapshot.result?.joke).not.toBeNull();
+    expect(losingSnapshot.result?.winner).toBe(0);
+    expect(losingSnapshot.result?.joke).toBeNull();
+    await expect(left.locator('.game-stage .cracker-art')).toHaveClass(/is-pulling/);
+    await expect(left.locator('.motion-bars i.active')).toHaveCount(18);
+
+    await expect(left.getByRole('heading', { name: 'The crown is yours!' })).toBeVisible({ timeout: 10_000 });
+    await expect(right.getByRole('heading', { name: 'Your partner takes the crown!' })).toBeVisible();
+    expect(await left.locator('.game-stage .cracker-svg').evaluate((node, original) => node === original, leftCracker)).toBe(true);
+    expect(await right.locator('.game-stage .cracker-svg').evaluate((node, original) => node === original, rightCracker)).toBe(true);
+    await expect(left.locator('.game-stage .cracker-art')).toHaveClass(/is-snapped/);
+    await expect(right.locator('.game-stage .cracker-art')).toHaveClass(/is-snapped/);
+    await expect(left.locator('.joke-card')).toBeVisible();
+    await expect(right.locator('.joke-card')).toHaveCount(0);
+    await expect(right.getByRole('button', { name: 'Go on, tell us…' })).toHaveCount(0);
+    await left.getByRole('button', { name: 'Go on, tell us…' }).click();
+    await expect(left.locator('.joke-card strong')).toBeVisible();
+    await left.getByRole('button', { name: 'Pull another cracker' }).click();
+    await expect(left.getByRole('button', { name: 'I’m ready to pull', exact: true })).toBeEnabled();
+    await expect(right.getByRole('button', { name: 'I’m ready to pull', exact: true })).toBeEnabled({ timeout: 7000 });
+  } finally {
+    await close();
+  }
+});
+
+test('two false starts leave the same cracker intact without confetti or a joke', async ({ browser, baseURL }) => {
+  const { left, right, close } = await pairedPhones(browser, baseURL!);
+  try {
+    const round = await readyRound(left, right);
+    const leftCracker = await left.locator('.game-stage .cracker-svg').elementHandle();
+    const rightCracker = await right.locator('.game-stage .cracker-svg').elementHandle();
+    const leftResult = resultResponse(left);
+    const rightResult = resultResponse(right);
+    await Promise.all([yankAt(left, round.pullAt! - 1_000), yankAt(right, round.pullAt! - 800)]);
+    const snapshots = await Promise.all([leftResult, rightResult].map(async response => await (await response).json() as RoomSnapshot));
+    for (const room of snapshots) {
+      expect(room.result?.reason).toBe('invalid');
+      expect(room.result?.winner).toBeNull();
+      expect(room.result?.joke).toBeNull();
+    }
+    for (const page of [left, right]) {
+      await expect(page.getByRole('heading', { name: 'No snap this time.' })).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('.game-stage .cracker-art')).not.toHaveClass(/is-snapped|is-pulling/);
+      await expect(page.locator('.confetti')).toHaveCount(0);
+      await expect(page.locator('.joke-card')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Go on, tell us…' })).toHaveCount(0);
+    }
+    expect(await left.locator('.game-stage .cracker-svg').evaluate((node, original) => node === original, leftCracker)).toBe(true);
+    expect(await right.locator('.game-stage .cracker-svg').evaluate((node, original) => node === original, rightCracker)).toBe(true);
+  } finally {
+    await close();
+  }
 });
 
 test('denied motion cannot become ready', async ({ page, browser, baseURL }) => {

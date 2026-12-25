@@ -16,9 +16,10 @@ function Star({ className = '' }: { className?: string }) {
 }
 
 function Cracker({ snapped = false, pulling = false, side }: { snapped?: boolean; pulling?: boolean; side?: number }) {
-  return <div className={`cracker-art ${snapped ? 'is-snapped' : ''} ${pulling ? 'is-pulling' : ''}`} role="img" aria-label={snapped ? 'An open Christmas cracker' : 'A gold and red Christmas cracker'}>
+  const end = side === 0 ? 'left' : side === 1 ? 'right' : null;
+  return <div className={`cracker-art ${end ? `is-end end-${end}` : ''} ${snapped ? 'is-snapped' : ''} ${pulling ? 'is-pulling' : ''}`} role="img" aria-label={end ? `Your ${end} end of the Christmas cracker` : snapped ? 'An open Christmas cracker' : 'A gold and red Christmas cracker'}>
     <span className="cracker-spark spark-one">✦</span><span className="cracker-spark spark-two">✧</span><span className="cracker-spark spark-three">✦</span>
-    <svg viewBox="0 0 600 250" fill="none" className={`cracker-svg ${side === 1 ? 'right-seat' : ''}`} aria-hidden="true">
+    <svg viewBox={end === 'left' ? '0 0 300 250' : end === 'right' ? '300 0 300 250' : '0 0 600 250'} preserveAspectRatio={end === 'left' ? 'xMaxYMid slice' : end === 'right' ? 'xMinYMid slice' : 'xMidYMid meet'} fill="none" className={`cracker-svg ${side === 1 ? 'right-seat' : ''}`} aria-hidden="true">
       <defs>
         <linearGradient id="crackerRed" x1="300" y1="70" x2="300" y2="195" gradientUnits="userSpaceOnUse"><stop stopColor="#ce5b56"/><stop offset=".4" stopColor="#ae3438"/><stop offset="1" stopColor="#752532"/></linearGradient>
         <linearGradient id="crackerGold" x1="300" y1="70" x2="300" y2="195" gradientUnits="userSpaceOnUse"><stop stopColor="#f3d9a1"/><stop offset=".5" stopColor="#c99e54"/><stop offset="1" stopColor="#9b6b32"/></linearGradient>
@@ -26,8 +27,8 @@ function Cracker({ snapped = false, pulling = false, side }: { snapped?: boolean
         <filter id="crackerShadow"><feDropShadow dx="0" dy="14" stdDeviation="12" floodColor="#051b15" floodOpacity=".45"/></filter>
       </defs>
       <g filter="url(#crackerShadow)">
-        <g className="cracker-half half-left"><path d="m43 66 23 9 23-8 22 9 24-9 22 13-7 41 7 47-22 13-24-9-22 9-23-8-23 9 15-58L43 66Z" fill="url(#crackerRed)"/><path d="m145 88 35 15v42l-35 15 6-37-6-35Z" fill="url(#crackerGold)"/><path d="M178 69h124v111H178z" fill="url(#crackerRed)"/><path d="M178 69h124v111H178z" fill="url(#crackerPattern)"/><path d="M181 70h12v110h-12z" fill="url(#crackerGold)"/><path d="M174 101h9v47h-9z" rx="3" fill="#eed19a"/><path d="m176 108-17-24-10 14 27 19m0 14-21 25-8-13 29-20" stroke="#e8cb91" strokeWidth="4" strokeLinejoin="round"/></g>
-        <g className="cracker-half half-right"><path d="m557 66-23 9-23-8-22 9-24-9-22 13 7 41-7 47 22 13 24-9 22 9 23-8 23 9-15-58 15-58Z" fill="url(#crackerRed)"/><path d="m455 88-35 15v42l35 15-6-37 6-35Z" fill="url(#crackerGold)"/><path d="M298 69h124v111H298z" fill="url(#crackerRed)"/><path d="M298 69h124v111H298z" fill="url(#crackerPattern)"/><path d="M407 70h12v110h-12z" fill="url(#crackerGold)"/><path d="M417 101h9v47h-9z" rx="3" fill="#eed19a"/><path d="m424 108 17-24 10 14-27 19m0 14 21 25 8-13-29-20" stroke="#e8cb91" strokeWidth="4" strokeLinejoin="round"/></g>
+        <g className="cracker-half half-left"><path d="m43 66 23 9 23-8 22 9 24-9 22 13-7 41 7 47-22 13-24-9-22 9-23-8-23 9 15-58L43 66Z" fill="url(#crackerRed)"/><path d="m145 88 35 15v42l-35 15 6-37-6-35Z" fill="url(#crackerGold)"/><path d="M178 69h124v111H178z" fill="url(#crackerRed)"/><path d="M178 69h124v111H178z" fill="url(#crackerPattern)"/><path d="M181 70h12v110h-12z" fill="url(#crackerGold)"/><path d="M174 101h9v47h-9z" rx="3" fill="#eed19a"/><path d="m176 108-17-24-10 14 27 19m0 14-21 25-8-13 29-20" stroke="#e8cb91" strokeWidth="4" strokeLinejoin="round"/><path className="torn-paper" d="m291 69 11 0-10 11 10 9-10 12 11 10-12 10 11 12-10 9 10 11-9 13 9 14h-11V69Z" fill="#f5e6c9"/></g>
+        <g className="cracker-half half-right"><path d="m557 66-23 9-23-8-22 9-24-9-22 13 7 41-7 47 22 13 24-9 22 9 23-8 23 9-15-58 15-58Z" fill="url(#crackerRed)"/><path d="m455 88-35 15v42l35 15-6-37 6-35Z" fill="url(#crackerGold)"/><path d="M298 69h124v111H298z" fill="url(#crackerRed)"/><path d="M298 69h124v111H298z" fill="url(#crackerPattern)"/><path d="M407 70h12v110h-12z" fill="url(#crackerGold)"/><path d="M417 101h9v47h-9z" rx="3" fill="#eed19a"/><path d="m424 108 17-24 10 14-27 19m0 14 21 25 8-13-29-20" stroke="#e8cb91" strokeWidth="4" strokeLinejoin="round"/><path className="torn-paper" d="m309 69-11 0 10 11-10 9 10 12-11 10 12 10-11 12 10 9-10 11 9 13-9 14h11V69Z" fill="#f5e6c9"/></g>
         <g className="cracker-medallion"><circle cx="300" cy="124" r="36" fill="url(#crackerGold)"/><circle cx="300" cy="124" r="29" stroke="#8d5b31" strokeWidth="1"/><path d="m300 100 5 17 17 7-17 6-5 18-6-18-17-6 17-7 6-17Z" fill="#762b33"/></g>
       </g>
     </svg>
@@ -63,11 +64,13 @@ export default function App() {
   const clockReadyRef = useRef(clockReady);
   const clockSyncing = useRef(false);
   const [clockOffset, setClockOffset] = useState(0);
+  const clockOffsetRef = useRef(clockOffset);
   const clockQuality = useRef(Infinity);
   const [now, setNow] = useState(Date.now());
   const [qr, setQr] = useState('');
   const [copied, setCopied] = useState(false);
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTE_KEY) === 'true');
+  const mutedRef = useRef(muted);
   const [localReaction, setLocalReaction] = useState<number | null>(null);
   const [revealedJoke, setRevealedJoke] = useState(false);
   const armedRound = useRef('');
@@ -79,6 +82,8 @@ export default function App() {
   sessionRef.current = session;
   roomRef.current = room;
   clockReadyRef.current = clockReady;
+  clockOffsetRef.current = clockOffset;
+  mutedRef.current = muted;
 
   const applySnapshot = useCallback((next: RoomSnapshot) => {
     if (next.code !== sessionRef.current?.code) return;
@@ -152,7 +157,12 @@ export default function App() {
       if (!document.hidden) {
         try { await sync(); if (active && !clockReadyRef.current && roomRef.current?.phase !== 'countdown') await synchronizeClock(); } catch { if (active) setConnected(false); }
       }
-      if (active) timer = setTimeout(poll, roomRef.current?.phase === 'countdown' || (roomRef.current?.snapAt ?? 0) > Date.now() ? 500 : 2000);
+      if (active) {
+        const current = roomRef.current;
+        const readyForStart = (current?.phase === 'ready' || current?.phase === 'waiting') && current.players[sessionRef.current?.seat ?? 0].ready;
+        const fast = readyForStart || current?.phase === 'countdown' || (current?.snapAt ?? 0) > Date.now() + clockOffsetRef.current;
+        timer = setTimeout(poll, fast ? 200 : 2000);
+      }
     }
     timer = setTimeout(poll, 750);
     return () => { active = false; clearTimeout(timer); };
@@ -213,6 +223,21 @@ export default function App() {
         motion.arm(room.pullAt, clockOffset, reaction => {
           setLocalReaction(reaction);
           void submitPull(room.roundId, room.pullAt!, reaction);
+          try {
+          const validPull = reaction >= 0 && reaction <= 2000;
+          if (navigator.vibrate) navigator.vibrate(validPull ? 15 : [8, 35, 8]);
+          const context = audio.current;
+          if (validPull && !mutedRef.current && context?.state === 'running') {
+            // A soft paper rustle acknowledges this phone's motion; the shared snap comes later.
+            const buffer = context.createBuffer(1, Math.floor(context.sampleRate * .055), context.sampleRate);
+            const channel = buffer.getChannelData(0);
+            for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / channel.length) ** 2;
+            const noise = context.createBufferSource(); noise.buffer = buffer;
+            const filter = context.createBiquadFilter(); filter.type = 'highpass'; filter.frequency.value = 1800;
+            const gain = context.createGain(); gain.gain.value = .025;
+            noise.connect(filter); filter.connect(gain); gain.connect(context.destination); noise.start();
+          }
+          } catch { /* Optional feedback must never prevent the scored pull. */ }
         });
       }
     } else {
@@ -227,10 +252,12 @@ export default function App() {
 
   useEffect(() => { setRevealedJoke(false); setLocalReaction(null); }, [room?.roundId]);
 
-  const snapped = Boolean(room?.result && room.snapAt && now + clockOffset >= room.snapAt);
+  const resultRevealed = Boolean(room?.result && room.snapAt && now + clockOffset >= room.snapAt);
+  const snapped = resultRevealed && room?.result?.reason !== 'invalid';
   useEffect(() => {
     if (!snapped || !room || soundedRound.current === room.roundId) return;
     soundedRound.current = room.roundId;
+    try {
     if (navigator.vibrate) navigator.vibrate([60, 30, 90]);
     const context = audio.current;
     if (muted || !context || context.state !== 'running') return;
@@ -239,6 +266,7 @@ export default function App() {
     for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / channel.length, 4);
     const noise = context.createBufferSource(); noise.buffer = buffer;
     const gain = context.createGain(); gain.gain.value = .32; noise.connect(gain); gain.connect(context.destination); noise.start();
+    } catch { /* The result remains usable when optional feedback is unavailable. */ }
   }, [snapped, room?.roundId, muted]);
 
   async function enterRoom(join: boolean) {
@@ -307,10 +335,10 @@ export default function App() {
         <div className="game-topline"><button className="text-button" onClick={leave}>Leave cracker</button><span className="room-badge">ROOM <strong>{room.code}</strong></span><span className="seat-label">YOUR {seat === 0 ? 'LEFT' : 'RIGHT'} END</span></div>
         <div className="player-strip"><div className={`player-pill ${self?.ready ? 'player-ready' : ''}`}><span className="player-avatar">{seat === 0 ? 'L' : 'R'}</span><span>You<small>{self?.ready ? 'Ready to pull' : motion.status === 'ready' ? 'Motion enabled' : 'Your end of the cracker'}</small></span>{self?.ready && <span className="ready-tick">✓</span>}</div><span className="player-connector" aria-hidden="true">✦</span><div className={`player-pill ${partner?.ready ? 'player-ready' : ''}`}><span className="player-avatar">{seat === 0 ? 'R' : 'L'}</span><span>Your partner<small>{partner?.ready ? 'Ready to pull' : partner?.present ? 'Getting ready' : 'Waiting to join'}</small></span>{partner?.ready && <span className="ready-tick">✓</span>}</div></div>
 
-        {snapped && result ? <div className="result-content"><Crown className="result-crown"/><span className="eyebrow">THAT WAS A GOOD CRACKER</span><h1>{resultTitle}</h1><p className="game-description">{resultSub}</p><Cracker snapped side={seat}/><div className="reaction-pair">{result.reactions.map((reaction, index) => <div key={index}><span>{index === seat ? 'Your pull' : 'Their pull'}</span><strong>{reaction === null ? 'No pull' : reaction < 0 ? 'Too early' : `${Math.round(reaction)} ms`}</strong>{result.winner === index && <small>THE WINNING PULL</small>}</div>)}</div>{result.winner === seat && result.joke ? <div className="joke-card"><span className="small-label">YOUR WINNING CRACKER JOKE</span><p>{result.joke.setup}</p>{revealedJoke ? <strong>{result.joke.punchline}</strong> : <button className="text-button" onClick={() => setRevealedJoke(true)}>Go on, tell us…</button>}</div> : result.reason === 'win' ? <p className="quiet-note">Your partner has the joke. Ask them to read it aloud.</p> : null}<button className="button button-gold" onClick={() => void doAction('replay')} disabled={busy}>{busy ? 'Another little moment…' : 'Pull another cracker'}<span aria-hidden="true">✦</span></button></div>
-        : room.phase === 'countdown' || room.result ? <div className="pull-content"><span className="eyebrow">HOLD YOUR PHONE SECURELY</span><h1 className={`countdown ${remaining <= 0 ? 'go-cue' : ''}`} aria-live="assertive">{room.result ? 'Wait for it…' : localReaction !== null ? localReaction < 0 ? 'Too early!' : 'Nice pull!' : countdownText}</h1><p className="game-description">{room.result ? 'One cracker. One shared moment.' : localReaction !== null ? 'Waiting for the cracker to snap…' : remaining > 0 ? 'Hold still. Watch for “Pull!” Then gently pull apart.' : 'A small, quick pull. Let’s see who gets the crown.'}</p><Cracker pulling={!room.result && localReaction !== null} side={seat}/><div className="motion-readout"><span className="small-label">{localReaction !== null ? localReaction < 0 ? 'FALSE START' : 'PULL DETECTED' : 'MOTION IS LISTENING'}</span><div className="motion-bars" aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} className={motion.level * 18 > index ? 'active' : ''}/>)}</div></div><p className="quiet-note">Keep this page open on both phones.</p></div>
-        : !partner?.present ? <div className="pairing-content"><span className="eyebrow">EVERY CRACKER NEEDS TWO</span><h1>Save an end<br/>for someone <em>special.</em></h1><p className="game-description">Ask your partner to scan this with their phone’s camera.<br className="desktop-break"/> Or share the code. Your cracker is ready when you are.</p><div className="pairing-layout"><div className="qr-frame">{qr ? <img src={qr} alt="QR code to join your Christmas cracker" width="160" height="160"/> : <span>Use the room code</span>}</div><div className="code-block"><span className="small-label">YOUR ROOM CODE</span><strong>{room.code}</strong><button className="button button-outline" onClick={() => void copyInvite()}>{copied ? 'Link copied ✓' : 'Copy invitation link'}</button><small>One friend. One phone. One festive showdown.</small></div></div><Cracker side={seat}/><span className="waiting-label"><span className="waiting-dot"/> Waiting for your partner</span></div>
-        : <div className="ready-content"><span className="eyebrow">TWO ENDS. ONE GOOD TRADITION.</span><h1>Let’s make<br/>a little <em>Christmas.</em></h1><p className="game-description">Hold your phones side by side. When you both see “Pull!”,<br className="desktop-break"/> gently pull apart. The quickest valid pull gets the crown.</p><Cracker side={seat}/><div className="motion-panel"><span className={`motion-status-icon ${motion.status === 'ready' ? 'motion-ok' : ''}`} aria-hidden="true">{motion.status === 'ready' ? '✓' : '✦'}</span><div><h2>{motion.status === 'ready' ? 'Your phone is ready' : motion.status === 'calibrating' ? 'Hold still for a moment…' : motion.status === 'requesting' ? 'Allow motion on your phone' : 'A little motion magic'}</h2><p>{motion.status === 'ready' ? 'Motion enabled. Hold still until the cue.' : motion.status === 'calibrating' ? 'We’re finding your starting point.' : 'Enable your phone’s motion sensor to detect your pull.'}</p></div>{motion.status === 'ready' ? <div className="motion-check">ENABLED</div> : <button className="button button-outline" onClick={() => void enableMotion()} disabled={motion.status === 'requesting' || motion.status === 'calibrating'}>{motion.status === 'requesting' || motion.status === 'calibrating' ? 'Setting up…' : 'Enable motion'}</button>}</div>
+        {resultRevealed && result ? <div className="result-content">{result.reason !== 'invalid' && <Crown className="result-crown"/>}<span className="eyebrow">{result.reason === 'invalid' ? 'SETTLE YOUR PHONE. TRY AGAIN.' : 'THAT WAS A GOOD CRACKER'}</span><h1>{resultTitle}</h1><p className="game-description">{resultSub}</p><Cracker key="game-cracker" snapped={snapped} side={seat}/><div className="reaction-pair">{result.reactions.map((reaction, index) => <div key={index}><span>{index === seat ? 'Your pull' : 'Their pull'}</span><strong>{reaction === null ? 'No pull' : reaction < 0 ? 'Too early' : `${Math.round(reaction)} ms`}</strong>{result.winner === index && <small>THE WINNING PULL</small>}</div>)}</div>{result.winner === seat && result.joke ? <div className="joke-card"><span className="small-label">YOUR WINNING CRACKER JOKE</span><p>{result.joke.setup}</p>{revealedJoke ? <strong>{result.joke.punchline}</strong> : <button className="text-button" onClick={() => setRevealedJoke(true)}>Go on, tell us…</button>}</div> : result.reason === 'win' ? <p className="quiet-note">Your partner has the joke. Ask them to read it aloud.</p> : null}<button className="button button-gold" onClick={() => void doAction('replay')} disabled={busy}>{busy ? 'Another little moment…' : 'Pull another cracker'}<span aria-hidden="true">✦</span></button></div>
+        : room.phase === 'countdown' || room.result ? <div className="pull-content"><span className="eyebrow">HOLD YOUR PHONE SECURELY</span><h1 className={`countdown ${remaining <= 0 ? 'go-cue' : ''}`} aria-live="assertive">{room.result ? 'Wait for it…' : localReaction !== null ? localReaction < 0 ? 'Too early!' : localReaction > 2000 ? 'Too late!' : 'Nice pull!' : countdownText}</h1><p className="game-description">{room.result ? 'One cracker. One shared moment.' : localReaction !== null ? 'Waiting for the cracker to snap…' : remaining > 0 ? 'Hold still. Watch for “Pull!” Then gently pull apart.' : 'A small, quick pull. Let’s see who gets the crown.'}</p><Cracker key="game-cracker" pulling={localReaction !== null && localReaction >= 0 && localReaction <= 2000} side={seat}/><div className="motion-readout"><span className="small-label">{localReaction !== null ? localReaction < 0 ? 'FALSE START' : localReaction > 2000 ? 'PULL TOO LATE' : 'PULL DETECTED' : 'MOTION IS LISTENING'}</span><div className="motion-bars" aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} className={motion.level * 18 > index ? 'active' : ''}/>)}</div></div><p className="quiet-note">Keep this page open on both phones.</p></div>
+        : !partner?.present ? <div className="pairing-content"><span className="eyebrow">EVERY CRACKER NEEDS TWO</span><h1>Save an end<br/>for someone <em>special.</em></h1><p className="game-description">Ask your partner to scan this with their phone’s camera.<br className="desktop-break"/> Or share the code. Your cracker is ready when you are.</p><div className="pairing-layout"><div className="qr-frame">{qr ? <img src={qr} alt="QR code to join your Christmas cracker" width="160" height="160"/> : <span>Use the room code</span>}</div><div className="code-block"><span className="small-label">YOUR ROOM CODE</span><strong>{room.code}</strong><button className="button button-outline" onClick={() => void copyInvite()}>{copied ? 'Link copied ✓' : 'Copy invitation link'}</button><small>One friend. One phone. One festive showdown.</small></div></div><Cracker key="game-cracker" side={seat}/><span className="waiting-label"><span className="waiting-dot"/> Waiting for your partner</span></div>
+        : <div className="ready-content"><span className="eyebrow">TWO ENDS. ONE GOOD TRADITION.</span><h1>Let’s make<br/>a little <em>Christmas.</em></h1><p className="game-description">Hold your phones side by side. When you both see “Pull!”,<br className="desktop-break"/> gently pull apart. The quickest valid pull gets the crown.</p><Cracker key="game-cracker" side={seat}/><div className="motion-panel"><span className={`motion-status-icon ${motion.status === 'ready' ? 'motion-ok' : ''}`} aria-hidden="true">{motion.status === 'ready' ? '✓' : '✦'}</span><div><h2>{motion.status === 'ready' ? 'Your phone is ready' : motion.status === 'calibrating' ? 'Hold still for a moment…' : motion.status === 'requesting' ? 'Allow motion on your phone' : 'A little motion magic'}</h2><p>{motion.status === 'ready' ? 'Motion enabled. Hold still until the cue.' : motion.status === 'calibrating' ? 'We’re finding your starting point.' : 'Enable your phone’s motion sensor to detect your pull.'}</p></div>{motion.status === 'ready' ? <div className="motion-check">ENABLED</div> : <button className="button button-outline" onClick={() => void enableMotion()} disabled={motion.status === 'requesting' || motion.status === 'calibrating'}>{motion.status === 'requesting' || motion.status === 'calibrating' ? 'Setting up…' : 'Enable motion'}</button>}</div>
           {motion.error && <div className="sensor-help" role="alert"><strong>Motion is needed on both phones.</strong><p>{motion.error}</p><p>Open this link directly in Safari or Chrome, allow Motion &amp; Orientation access if prompted, then try again.</p></div>}
           <button className="button button-gold ready-button" onClick={() => void doAction('ready')} disabled={motion.status !== 'ready' || !clockReady || !connected || self?.ready || busy}>{busy ? 'Getting ready…' : self?.ready ? 'Waiting for your partner…' : !clockReady ? 'Synchronizing phones…' : 'I’m ready to pull'}<span aria-hidden="true">✦</span></button><p className="quiet-note">{self?.ready ? 'Keep your phone still. The countdown starts when you’re both ready.' : 'Fastest after the cue wins. Early pulls are false starts.'}</p>
         </div>}

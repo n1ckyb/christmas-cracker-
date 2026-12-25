@@ -107,7 +107,7 @@ test('first yank is immutable; the server compares event time rather than arriva
   assert.equal(result.result?.winner, 0);
   assert.equal(result.result?.reason, 'win');
   assert.deepEqual(result.result?.reactions, [200, 450]);
-  assert.equal(result.snapAt, h.now() + 1_000);
+  assert.equal(result.snapAt, h.now() + 650);
   assert.ok(result.result?.joke?.setup);
   assert.ok(result.result?.joke?.punchline);
   const otherView = await h.sync(guest);

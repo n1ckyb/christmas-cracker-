@@ -60,6 +60,7 @@ export function useMotion() {
           if (now - lastPaint.current > 80) { setLevel(round.detector.level); lastPaint.current = now; }
           if (crossing !== null) {
             active.current = null;
+            setLevel(1);
             round.callback(Math.round(round.origin + crossing + round.clockOffset - round.pullAt));
           }
         }
