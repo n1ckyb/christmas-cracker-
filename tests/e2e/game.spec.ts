@@ -188,19 +188,28 @@ test('denied motion cannot become ready', async ({ page, browser, baseURL }) => 
   await host.close();
 });
 
-test('equal reaction times resolve to one stable API winner with a private joke', async ({ request }) => {
-  const created = await request.post('/api/rooms', { data: {} });
-  expect(created.status()).toBe(201);
-  const host = await created.json() as Session;
-  const joined = await request.post(`/api/rooms/${host.code}/join`, { data: {} });
-  expect(joined.status()).toBe(201);
-  const guest = await joined.json() as Session;
+test('equal reaction times resolve to one stable API winner with a private joke', async ({ page }) => {
+  await page.goto('/');
+  async function post(path: string, data: unknown) {
+    return await page.evaluate(async ({ path, data }) => {
+      const response = await fetch(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+      });
+      return { status: response.status, data: await response.json() as unknown };
+    }, { path, data });
+  }
+  const created = await post('/api/rooms', {});
+  expect(created.status).toBe(201);
+  const host = created.data as Session;
+  const joined = await post(`/api/rooms/${host.code}/join`, {});
+  expect(joined.status).toBe(201);
+  const guest = joined.data as Session;
   async function sync(session: Session, action?: SyncInput['action'], extra: Partial<SyncInput> = {}) {
-    const response = await request.post(`/api/rooms/${session.code}/sync`, {
-      data: { token: session.token, roundId: session.room.roundId, action, ...extra },
+    const response = await post(`/api/rooms/${session.code}/sync`, {
+      token: session.token, roundId: session.room.roundId, action, ...extra,
     });
-    expect(response.status(), await response.text()).toBe(200);
-    const room = await response.json() as RoomSnapshot;
+    expect(response.status, JSON.stringify(response.data)).toBe(200);
+    const room = response.data as RoomSnapshot;
     session.room = room;
     return room;
   }
