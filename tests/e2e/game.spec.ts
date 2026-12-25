@@ -25,7 +25,7 @@ async function yankAt(page: Page, target: number) {
   }, target);
 }
 
-test('two phones pair, calibrate, pull, share a winner and replay', async ({ browser, baseURL }) => {
+test('two phones pair, pull, show the joke only to the winner and replay', async ({ browser, baseURL }) => {
   const first = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const second = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const left = await first.newPage(); const right = await second.newPage();
@@ -50,9 +50,19 @@ test('two phones pair, calibrate, pull, share a winner and replay', async ({ bro
   await left.getByRole('button', { name: 'I’m ready to pull', exact: true }).click();
   await right.getByRole('button', { name: 'I’m ready to pull', exact: true }).click();
   const round = await (await countdown).json() as RoomSnapshot;
+  const loserResult = right.waitForResponse(async response => {
+    if (!response.url().endsWith('/sync')) return false;
+    try { return (await response.json()).phase === 'result'; } catch { return false; }
+  });
   await Promise.all([yankAt(left, round.pullAt! + 200), yankAt(right, round.pullAt! + 650)]);
+  const losingSnapshot = await (await loserResult).json() as RoomSnapshot;
+  expect(losingSnapshot.result?.winner).toBe(0);
+  expect(losingSnapshot.result?.joke).toBeNull();
   await expect(left.getByRole('heading', { name: 'The crown is yours!' })).toBeVisible({ timeout: 10_000 });
   await expect(right.getByRole('heading', { name: 'Your partner takes the crown!' })).toBeVisible();
+  await expect(left.locator('.joke-card')).toBeVisible();
+  await expect(right.locator('.joke-card')).toHaveCount(0);
+  await expect(right.getByRole('button', { name: 'Go on, tell us…' })).toHaveCount(0);
   await left.getByRole('button', { name: 'Go on, tell us…' }).click();
   await expect(left.locator('.joke-card strong')).toBeVisible();
   await left.getByRole('button', { name: 'Pull another cracker' }).click();

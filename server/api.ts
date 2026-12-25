@@ -1,4 +1,4 @@
-import type { RoomSnapshot, RoundResult, Seat, Session, SyncInput } from './types.ts';
+import type { Joke, RoomSnapshot, RoundResult, Seat, Session, SyncInput } from './types.ts';
 
 export interface ApiEnvironment { DB: D1Database }
 
@@ -43,7 +43,7 @@ class ApiError extends Error {
   }
 }
 
-const JOKES: RoundResult['joke'][] = [
+const JOKES: Joke[] = [
   { setup: 'Why did the wrapping paper bring a map?', punchline: 'It kept getting lost in the folds.' },
   { setup: 'Why did the Christmas tree take a day off?', punchline: 'It had been branching out too much.' },
   { setup: 'Why did the mince pie join the choir?', punchline: 'It already knew all the sweet notes.' },
@@ -140,7 +140,12 @@ function isPresent(row: RoomRow, seat: Seat, now: number): boolean {
     && now - (seat === 0 ? row.seen0 : row.seen1) <= PRESENCE_WINDOW;
 }
 
-function snapshot(row: RoomRow, now = Date.now()): RoomSnapshot {
+function snapshot(row: RoomRow, seat: Seat, now = Date.now()): RoomSnapshot {
+  const storedResult = row.result_json ? JSON.parse(row.result_json) as RoundResult : null;
+  const result = storedResult ? {
+    ...storedResult,
+    joke: storedResult.reason === 'win' && storedResult.winner === seat ? storedResult.joke : null,
+  } : null;
   return {
     code: row.code,
     roundId: row.round_id,
@@ -151,7 +156,7 @@ function snapshot(row: RoomRow, now = Date.now()): RoomSnapshot {
     ],
     pullAt: row.pull_at,
     snapAt: row.snap_at,
-    result: row.result_json ? JSON.parse(row.result_json) as RoundResult : null,
+    result,
     serverTime: now,
   };
 }
@@ -229,7 +234,7 @@ async function createRoom(db: D1Database): Promise<Session> {
     const columns = Object.keys(row) as (keyof RoomRow)[];
     const result = await db.prepare(`INSERT OR IGNORE INTO rooms (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
       .bind(...columns.map(column => row[column])).run();
-    if (result.meta.changes === 1) return { code: row.code, token: row.token0, seat: 0, room: snapshot(row) };
+    if (result.meta.changes === 1) return { code: row.code, token: row.token0, seat: 0, room: snapshot(row, 0) };
   }
   throw new ApiError(503, 'We could not find a fresh cracker code. Please try again.');
 }
@@ -244,7 +249,7 @@ async function joinRoom(db: D1Database, code: string): Promise<Session> {
     row.seen1 = now;
     row.expires_at = now + ROOM_TTL;
     row.phase = 'ready';
-    if (await saveRoom(db, row)) return { code, token, seat: 1, room: snapshot(row) };
+    if (await saveRoom(db, row)) return { code, token, seat: 1, room: snapshot(row, 1) };
   }
   throw new ApiError(409, 'The room changed while you were joining. Please try again.');
 }
@@ -288,7 +293,7 @@ async function syncRoom(db: D1Database, code: string, input: SyncInput): Promise
       row.pull_at = now + COUNTDOWN;
     }
     advanceRoom(row, now);
-    if (await saveRoom(db, row)) return snapshot(row);
+    if (await saveRoom(db, row)) return snapshot(row, seat);
   }
   throw new ApiError(409, 'The room is busy. Please try that action again.');
 }

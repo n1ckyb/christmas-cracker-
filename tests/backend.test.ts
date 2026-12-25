@@ -108,9 +108,13 @@ test('first yank is immutable; the server compares event time rather than arriva
   assert.equal(result.result?.reason, 'win');
   assert.deepEqual(result.result?.reactions, [200, 450]);
   assert.equal(result.snapAt, h.now() + 1_000);
-  assert.ok(result.result?.joke.setup);
+  assert.ok(result.result?.joke?.setup);
+  assert.ok(result.result?.joke?.punchline);
   const otherView = await h.sync(guest);
-  assert.deepEqual(otherView.result, result.result);
+  assert.deepEqual(otherView.result, { ...result.result, joke: null });
+  assert.equal(otherView.result?.joke, null);
+  assert.ok(!JSON.stringify(otherView).includes(result.result!.joke!.setup));
+  assert.ok(!JSON.stringify(otherView).includes(result.result!.joke!.punchline));
   assert.equal(otherView.snapAt, result.snapAt);
 });
 
@@ -129,7 +133,10 @@ test('simultaneous yanks finalize once and reactions within 100ms tie', async t 
   assert.equal(result.result?.reason, 'tie');
   assert.equal(result.result?.winner, null);
   assert.deepEqual(result.result?.reactions, [200, 300]);
-  assert.deepEqual((await h.sync(guest)).result, result.result);
+  assert.equal(result.result?.joke, null);
+  const otherView = await h.sync(guest);
+  assert.deepEqual(otherView.result, result.result);
+  assert.equal(otherView.result?.joke, null);
 });
 
 test('valid yanks beat false starts, including the inclusive 2000ms boundary', async t => {
@@ -143,6 +150,13 @@ test('valid yanks beat false starts, including the inclusive 2000ms boundary', a
   assert.equal(result.result?.reason, 'win');
   assert.equal(result.result?.winner, 1);
   assert.deepEqual(result.result?.reactions, [-500, 2_000]);
+  assert.ok(result.result?.joke?.setup);
+  assert.ok(result.result?.joke?.punchline);
+  const losingHostView = await h.sync(host);
+  assert.deepEqual(losingHostView.result, { ...result.result, joke: null });
+  assert.equal(losingHostView.result?.joke, null);
+  assert.ok(!JSON.stringify(losingHostView).includes(result.result!.joke!.setup));
+  assert.ok(!JSON.stringify(losingHostView).includes(result.result!.joke!.punchline));
 });
 
 test('two invalid yanks have no winner', async t => {
@@ -153,6 +167,10 @@ test('two invalid yanks have no winner', async t => {
   const result = await h.sync(guest, 'pull', { eventId: 'early-guest', reactionMs: -250 });
   assert.equal(result.result?.reason, 'invalid');
   assert.equal(result.result?.winner, null);
+  assert.equal(result.result?.joke, null);
+  const otherView = await h.sync(host);
+  assert.equal(otherView.result?.joke, null);
+  assert.deepEqual(otherView.result, result.result);
 });
 
 test('pulls after the upload deadline cannot change a finalized timeout', async t => {
@@ -167,10 +185,14 @@ test('pulls after the upload deadline cannot change a finalized timeout', async 
   const result = await h.sync(guest, 'pull', { eventId: 'late-upload', reactionMs: 500 });
   assert.equal(result.result?.winner, 0);
   assert.deepEqual(result.result?.reactions, [1_000, null]);
+  assert.equal(result.result?.joke, null, 'the timed-out guest must not receive the winner’s joke');
+  const winnerView = await h.sync(host);
+  assert.ok(winnerView.result?.joke?.setup);
+  assert.deepEqual(result.result, { ...winnerView.result, joke: null });
   h.setTime(h.now() + 10_000);
   const later = await h.sync(host);
   assert.equal(later.roundId, result.roundId);
-  assert.deepEqual(later.result, result.result);
+  assert.deepEqual(later.result, winnerView.result);
   assert.equal(later.snapAt, result.snapAt);
 });
 
@@ -182,6 +204,8 @@ test('no yank timeout yields an invalid round and concurrent replay resets only 
   guest.room = result;
   assert.equal(result.result?.reason, 'invalid');
   assert.deepEqual(result.result?.reactions, [null, null]);
+  assert.equal(result.result?.joke, null);
+  assert.equal((await h.sync(guest)).result?.joke, null);
   const [first, second] = await Promise.all([h.sync(host, 'replay'), h.sync(guest, 'replay')]);
   assert.equal(first.roundId, second.roundId);
   assert.notEqual(first.roundId, result.roundId);
@@ -231,6 +255,38 @@ test('cancel creates a fresh round but cannot discard an already completed resul
   assert.equal(cancelled.roundId, result.roundId);
   assert.deepEqual(cancelled.result, result.result);
 });
+
+for (const winningSeat of [0, 1] as const) {
+  test(`existing stored results expose the joke only to the authenticated ${winningSeat === 0 ? 'host' : 'guest'} winner`, async t => {
+    const h = harness(t);
+    const host = await h.create();
+    const guest = await h.join(host.code);
+    const storedResult = {
+      winner: winningSeat,
+      reason: 'win',
+      reactions: winningSeat === 0 ? [200, 600] : [600, 200],
+      joke: { setup: 'A private setup from an existing round', punchline: 'A private punchline kept in storage' },
+    };
+    // An already saved row also represents results created before seat-based projection existed.
+    h.database.prepare('UPDATE rooms SET phase = ?, pull_at = ?, snap_at = ?, result_json = ? WHERE code = ?')
+      .run('result', h.now() - 2_000, h.now() - 1_000, JSON.stringify(storedResult), host.code);
+    const winner = winningSeat === 0 ? host : guest;
+    const loser = winningSeat === 0 ? guest : host;
+
+    const loserView = await h.sync(loser);
+    assert.deepEqual(loserView.result, { ...storedResult, joke: null });
+    assert.ok(!JSON.stringify(loserView).includes(storedResult.joke.setup));
+    assert.ok(!JSON.stringify(loserView).includes(storedResult.joke.punchline));
+    const winnerView = await h.sync(winner);
+    assert.deepEqual(winnerView.result, storedResult);
+    const staleLoserView = await h.sync(loser, 'pull', {
+      roundId: crypto.randomUUID(), eventId: 'old-round-pull', reactionMs: 500,
+    });
+    assert.deepEqual(staleLoserView.result, loserView.result);
+    const saved = h.database.prepare('SELECT result_json FROM rooms WHERE code = ?').get(host.code);
+    assert.deepEqual(JSON.parse(String(saved?.result_json)), storedResult, 'projection must preserve the stored winner joke');
+  });
+}
 
 test('room activity extends expiry and abandoned rooms expire after 30 minutes', async t => {
   const h = harness(t);

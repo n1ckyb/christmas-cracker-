@@ -1,6 +1,6 @@
 # Merry Snap
 
-A Christmas cracker for two phones. Sit beside a friend, share a QR code or six-character room code, enable motion, and gently pull your phones apart after the shared **Pull!** cue. The quickest valid pull gets the crown, followed by an original Christmas joke.
+A Christmas cracker for two phones. Sit beside a friend, share a QR code or six-character room code, enable motion, and gently pull your phones apart after the shared **Pull!** cue. The quickest valid pull gets the crown and an original Christmas joke, shown only on the winner’s phone to read aloud.
 
 ## Play
 
@@ -38,7 +38,7 @@ npm run preview
 - `GET /api/time` supports five-sample clock synchronization. The lowest round-trip sample sets the offset; a best round trip over 300 ms blocks readiness until synchronization improves.
 - `POST /api/rooms/:code/sync` accepts a seat token, round ID, and optional `ready`, `pull`, `replay`, or `cancel` action. A pull includes its stable event ID and reaction time. Responses never reveal seat tokens.
 - Two ready players start a countdown four seconds ahead. Each phone detects the first sustained acceleration burst locally and immediately submits its time relative to the cue, retrying that same event on brief failures.
-- Valid reactions are 0–2000 ms. Earlier pulls are false starts. A valid reaction beats an invalid or absent pull; valid results within 100 ms tie. No valid pulls produce no winner. The server allows one second of delivery grace and schedules a shared snap one second after deciding the result.
+- Valid reactions are 0–2000 ms. Earlier pulls are false starts. A valid reaction beats an invalid or absent pull; valid results within 100 ms tie. No valid pulls produce no winner. Only the authenticated winner receives the joke in the API response; the other player, ties, and invalid rounds receive `joke: null`. The server allows one second of delivery grace and schedules a shared snap one second after deciding the result.
 - Revision-based conditional D1 writes prevent concurrent joins, duplicate pulls, and simultaneous replay requests from resolving twice. Replays use a new round ID. Missing heartbeats cancel an unfinished countdown; returning players must ready again. Rooms expire after 30 minutes without activity.
 
 The detector prefers gravity-free acceleration and falls back to a continuously updated gravity estimate. Calibration samples and ongoing sensor readings remain on each phone; only the first detected reaction time is submitted. Timing is intended for casual play across devices, rather than a measurement of pulling strength.

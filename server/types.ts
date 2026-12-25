@@ -5,7 +5,7 @@ export interface RoundResult {
   winner: Seat | null;
   reason: 'win' | 'tie' | 'invalid';
   reactions: [number | null, number | null];
-  joke: Joke;
+  joke: Joke | null;
 }
 export interface RoomSnapshot {
   code: string;
