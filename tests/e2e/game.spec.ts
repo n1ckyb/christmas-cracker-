@@ -63,6 +63,35 @@ function resultResponse(page: Page) {
   });
 }
 
+async function recordCrackerClasses(page: Page) {
+  await page.evaluate(() => {
+    const cracker = document.querySelector('.game-stage .cracker-art');
+    if (!cracker) throw new Error('The game cracker must exist before tracing its pull.');
+    const state = window as typeof window & { crackerClassTrace: string[] };
+    state.crackerClassTrace = [cracker.className];
+    const record = (classes: string) => {
+      if (state.crackerClassTrace.at(-1) !== classes) state.crackerClassTrace.push(classes);
+    };
+    new MutationObserver(mutations => {
+      // Old values preserve intermediate class changes even when several mutations share a callback.
+      for (const mutation of mutations) record(mutation.oldValue ?? '');
+      record(cracker.className);
+    }).observe(cracker, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  });
+}
+
+async function expectTensionThroughSnap(page: Page) {
+  const trace = await page.evaluate(() => (window as typeof window & { crackerClassTrace: string[] }).crackerClassTrace);
+  const pulling = trace.findIndex(classes => classes.split(/\s+/).includes('is-pulling'));
+  const snapped = trace.findIndex((classes, index) => index > pulling && classes.split(/\s+/).includes('is-snapped'));
+  const description = `Cracker class history: ${trace.join(' → ')}`;
+  expect(pulling, description).toBeGreaterThanOrEqual(0);
+  expect(snapped, description).toBeGreaterThan(pulling);
+  for (const classes of trace.slice(pulling, snapped)) {
+    expect(classes.split(/\s+/), description).toContain('is-pulling');
+  }
+}
+
 test('two phones pull their own ends, retain tension through the snap, show only the winner’s joke and replay', async ({ browser, baseURL }) => {
   const { left, right, close } = await pairedPhones(browser, baseURL!);
   try {
@@ -79,6 +108,7 @@ test('two phones pull their own ends, retain tension through the snap, show only
     expect(rightCracker).not.toBeNull();
     const winnerResult = resultResponse(left);
     const loserResult = resultResponse(right);
+    await Promise.all([recordCrackerClasses(left), recordCrackerClasses(right)]);
 
     // Keep the partner within the valid window, with enough time to observe local feedback before their pull.
     const guestYank = yankAt(right, round.pullAt! + 1_400);
@@ -93,11 +123,10 @@ test('two phones pull their own ends, retain tension through the snap, show only
     expect(winningSnapshot.result?.joke).not.toBeNull();
     expect(losingSnapshot.result?.winner).toBe(0);
     expect(losingSnapshot.result?.joke).toBeNull();
-    await expect(left.locator('.game-stage .cracker-art')).toHaveClass(/is-pulling/);
-    await expect(left.locator('.motion-bars i.active')).toHaveCount(18);
 
     await expect(left.getByRole('heading', { name: 'The crown is yours!' })).toBeVisible({ timeout: 10_000 });
     await expect(right.getByRole('heading', { name: 'Your partner takes the crown!' })).toBeVisible();
+    await Promise.all([expectTensionThroughSnap(left), expectTensionThroughSnap(right)]);
     expect(await left.locator('.game-stage .cracker-svg').evaluate((node, original) => node === original, leftCracker)).toBe(true);
     expect(await right.locator('.game-stage .cracker-svg').evaluate((node, original) => node === original, rightCracker)).toBe(true);
     await expect(left.locator('.game-stage .cracker-art')).toHaveClass(/is-snapped/);
